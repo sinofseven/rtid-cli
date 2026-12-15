@@ -6,7 +6,37 @@ on:
       - published
 
 jobs:
+  check-latest:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      is-latest: ${{ steps.release.outputs.is-latest }}
+    steps:
+      - name: Check if the published release is Latest
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          latest_tag=$(gh api graphql \
+            -F owner='{owner}' -F name='{repo}' \
+            -f query='query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) {
+                latestRelease { tagName }
+              }
+            }' --jq '.data.repository.latestRelease.tagName // empty')
+
+          if [[ -n "$latest_tag" && "$latest_tag" == "$RELEASE_TAG" ]]; then
+            echo 'is-latest=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'is-latest=false' >> "$GITHUB_OUTPUT"
+          fi
+
   publish:
+    needs: check-latest
+    if: needs.check-latest.outputs.is-latest == 'true'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write
@@ -35,11 +65,14 @@ jobs:
           token: ${{ steps.get-pat.outputs.token }}
           inputs: |
             {
-              "name": "rtid",
+              "name": "rtid-cli",
               "display_name": "rtid-cli",
+              "file_name": "rtid-cli.rb",
+              "class_name": "RtidCli",
               "version": ${{ toJSON(github.event.release.tag_name) }},
               "description": "This is CLI Tool for generating Reversed Timestamp ID.",
-              "license_name": "MIT",
+              "license": "MIT",
+              "bin_name": "rtid",
               "command_test": "--version",
               "jwt_token": "${{ steps.get-jwt-token.outputs.jwt-token }}"
             }
