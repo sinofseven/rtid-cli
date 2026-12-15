@@ -37,6 +37,7 @@ jobs:
             {
               "name": "rtid",
               "display_name": "rtid-cli",
+              "version": ${{ toJSON(github.event.release.tag_name) }},
               "description": "This is CLI Tool for generating Reversed Timestamp ID.",
               "license_name": "MIT",
               "command_test": "--version",
